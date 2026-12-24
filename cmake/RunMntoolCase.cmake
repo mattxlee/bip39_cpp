@@ -33,8 +33,12 @@ if(NOT res STREQUAL "${EXPECTED_EXIT}")
     message(FATAL_ERROR "expected exit ${EXPECTED_EXIT}, got ${res}\nstdout:\n${out}\nstderr:\n${err}")
 endif()
 
+# C++ stdout on Windows is text mode and may translate LF to CRLF.
+string(REPLACE "\r\n" "\n" out "${out}")
+
 if(DEFINED EXPECTED_OUTPUT_FILE AND NOT EXPECTED_OUTPUT_FILE STREQUAL "")
     file(READ "${EXPECTED_OUTPUT_FILE}" expected)
+    string(REPLACE "\r\n" "\n" expected "${expected}")
     if(NOT out STREQUAL expected)
         message(FATAL_ERROR "stdout mismatch\nexpected:\n${expected}\nactual:\n${out}")
     endif()
