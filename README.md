@@ -12,7 +12,7 @@ This BIP describes the implementation of a mnemonic code or mnemonic sentence --
 
 ### Tools need to be installed
 
-* CMake - You need to install CMake 3.5 or higher version in order to generate the compile script.
+* CMake - You need to install CMake 3.10 or higher version in order to generate the compile script.
 
 * unzip - Install unzip allow vcpkg download and extract files
 
@@ -45,7 +45,7 @@ Before you do this step, the vcpkg should be initialized successfully and all th
 
 3. Prepare Makefile in easy way: `cmake ..`
 
-The script will will not build the binary of test cases in default, you can add arg: `-DBUILD_TEST=1` to prpeare the build script. After the compiling procedure, the test program should be ready from this path `build/bip39_test`. Run the program directly or run `make test` you should get the test result.
+The script will not build the binary of test cases in default, you can add arg: `-DBUILD_TEST=1` to prepare the build script. After the compiling procedure, the test program should be ready from this path `build/bip39_test`. Run the program directly or run `make test` you should get the test result.
 
 4. Run this command: `make` to start the compiling procedure, and the required binaries should be ready after the compiling procedure is finished without any error.
 
@@ -53,7 +53,7 @@ The script will will not build the binary of test cases in default, you can add 
 
 Combine the arg `-DBUILD_MNTOOL=1` to prepare the build script before starting the compiling procedure. The binary file of mnemonic generating tool should be ready from the path `build/mntool`.
 
-* Simply run commmand: `build/mntool` to generate a new mnemonic 24 sentences in english.
+* Simply run command: `build/mntool` to generate a new mnemonic 24 sentences in english.
 
 * Specify the number of sentences by adding arg: `-n [number]`. For example: run `build/mntool -n 12` will generate a mnemonic with 12 sentences.
 
@@ -88,50 +88,60 @@ g++ --std=c++17 main.cpp \
 
 Only `OpenSSL::Crypto` (`-lcrypto`) is needed, not `-lssl`.
 
-The main class to convert between entropy and words is `Mnemonic`, the class is included by `src/mnemonic.hpp`. An object of `Mnemonic` can also create a seed with a passphrase string.
+The main class to convert between entropy and words is `Mnemonic`, the class is included by `include/mnemonic.h`. An object of `Mnemonic` also stores the language it was created with, and can create a seed with a passphrase string.
 
 ### Create Mnemonic object from words
 
 Construct an object of class `Mnemonic` with `word list` and `language name`
 
 ```C++
-Mnemonic(WordList const& word_list, std::string lang)
+Mnemonic(WordList const& word_list, std::string const& lang)
 ```
 
-* The number of words must equals to 12, 15, 18, 21 or 24, otherwise the constructor will throw an exception
+* The number of words must equal 12, 15, 18, 21 or 24, otherwise the constructor will throw an exception
 
-* There 10 languages the library currently support, those are: chinese_simplified, chinese_traditional, czech, english, french, italian, japanese, korean, portuguese, spanish. The constructor will throw an exception when the provided argument `lang` is not one of them.
+* The checksum bits of the words are validated; the constructor throws an exception if the checksum is invalid or a word is not in the word list
+
+* There are 10 languages the library currently supports: chinese_simplified, chinese_traditional, czech, english, french, italian, japanese, korean, portuguese, spanish. The constructor will throw an exception when the provided argument `lang` is not one of them.
 
 ### Create Mnemonic object from entropy
 
 ```C++
-Mnemonic(std::vector<uint8_t> entropy, std::string lang)
+explicit Mnemonic(std::vector<uint8_t> entropy, std::string const& lang)
 ```
 
-* The number of entropy must equals to 128, 160, 192, 224, 256. or the constructor will fail and throw an exception
+* The entropy size must be 16, 20, 24, 28 or 32 bytes (128, 160, 192, 224 or 256 bits), otherwise the constructor will throw an exception
 
 * The language name must be valid otherwise an exception will be thrown.
 
 ### Create seed with passphrase
 
 ```C++
-std::vector<uint8_t> CreateSeed(std::string_view passphrase)
+std::vector<uint8_t> CreateSeed(std::string_view passphrase) const
+std::vector<uint8_t> CreateSeed(std::string_view passphrase, std::string_view lang) const
 ```
 
-The method `Mnemonic::CreateSeed` will use current entropy(mnemonic words) to create a seed with a passphrase string. You also can pass an empty string as the passphrase, but we strongly suggest a stronger passphrase should be passed to this method. A 512-bit(64 bytes) seed buffer will be returned.
+The method `Mnemonic::CreateSeed` will use current entropy(mnemonic words) to create a seed with a passphrase string. The first overload uses the language stored in the `Mnemonic` object (the one passed to the constructor); the second overload uses the explicitly provided `lang`. You can also pass an empty string as the passphrase, but we strongly suggest a stronger passphrase should be passed to this method. A 512-bit(64 bytes) seed buffer will be returned. An exception is thrown if the passphrase is not valid UTF-8 or contains a NUL character.
 
 ### Entropy and words
 
-Once the mnemonic object is created, entropy and words are both valid, you can retrieve these two properties by calling the following methods:
+Once the mnemonic object is created, you can retrieve its properties by calling the following methods:
 
 ```C++
-WordList const& GetWordList() const
+WordList GetWordList() const
+WordList GetWordList(std::string const& lang) const
 ```
 
 ```C++
 std::vector<uint8_t> const& GetEntropyData() const
 ```
 
+```C++
+std::string const& GetLang() const
+```
+
+The language stored in the object is the one passed to the constructor; `GetWordList(lang)` only converts using the given language and does not change the stored language. If a mnemonic may use a non-English language, pass that language to the constructor (or pass it explicitly to `CreateSeed`).
+
 ## Test
 
-All the test cases are downloaded from [https://github.com/trezor/python-mnemonic/blob/master/vectors.json](https://github.com/trezor/python-mnemonic/blob/master/vectors.json) and it has been converted into C++ source file `src/test.cpp`
+All the test cases are downloaded from [https://github.com/trezor/python-mnemonic/blob/master/vectors.json](https://github.com/trezor/python-mnemonic/blob/master/vectors.json) and it has been converted into C++ source file `src/test/test.cpp`

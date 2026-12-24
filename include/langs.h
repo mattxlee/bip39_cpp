@@ -9,11 +9,11 @@
 
 namespace bip39 {
 
-std::string const LANGUAGES[] = {"chinese_simplified", "chinese_traditional", "czech", "english", "french", "italian", "japanese", "korean", "portuguese", "spanish"};
+inline std::string const LANGUAGES[] = {"chinese_simplified", "chinese_traditional", "czech", "english", "french", "italian", "japanese", "korean", "portuguese", "spanish"};
 
 // the number of bits of check-sum
-int const CS_MIN = 4;
-int const CS_MAX = 8;
+inline constexpr int CS_MIN = 4;
+inline constexpr int CS_MAX = 8;
 
 extern std::array<std::string, 2048> chinese_simplified_words;
 extern std::array<std::string, 2048> chinese_traditional_words;
@@ -26,7 +26,7 @@ extern std::array<std::string, 2048> korean_words;
 extern std::array<std::string, 2048> portuguese_words;
 extern std::array<std::string, 2048> spanish_words;
 
-extern std::map<std::string, std::array<std::string, 2048>> langs;
+extern std::map<std::string, std::array<std::string, 2048>> const langs;
 
 namespace utils {
 

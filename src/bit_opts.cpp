@@ -10,54 +10,71 @@ Bits::Bits()
 }
 
 Bits::Bits(std::vector<uint8_t> const& from, uint32_t num_bits)
-    : container_(std::cbegin(from), std::cend(from))
-    , num_bits_(num_bits)
+    : num_bits_(0)
 {
+    if (num_bits > from.size() * NumElementBits) {
+        throw std::runtime_error("number of bits exceeds the data size");
+    }
+    num_bits_ = static_cast<int>(num_bits);
+    std::size_t num_bytes = (static_cast<std::size_t>(num_bits) + NumElementBits - 1) / NumElementBits;
+    container_.assign(std::cbegin(from), std::cbegin(from) + num_bytes);
+    int extra_bits = num_bits_ % NumElementBits;
+    if (extra_bits != 0) {
+        container_.back() &= MakeMask(static_cast<uint8_t>(extra_bits));
+    }
 }
 
 Bits::ElementType Bits::MakeMask(uint8_t num_bits)
 {
-    ElementType mask = 0xff;
-    mask <<= (8 - num_bits);
-    return mask;
+    if (num_bits == 0) {
+        return 0;
+    }
+    if (num_bits > 8) {
+        throw std::runtime_error("number of bits out of element range");
+    }
+    return static_cast<ElementType>(0xffu << (8 - num_bits));
 }
 
 uint16_t Bits::MakeInt16FromTwoBytes(uint8_t b1, uint8_t b2, int total_bits)
 {
-    if (total_bits > 16) {
+    if (total_bits < 0 || total_bits > 16) {
         throw std::runtime_error("out of number of bits range");
     }
-    int num_shift_bits = total_bits % 8;
-    uint16_t res{b1};
-    res <<= num_shift_bits;
-    res += b2;
-    return res;
+    if (total_bits == 0) {
+        return 0;
+    }
+    if (total_bits <= 8) {
+        return static_cast<uint16_t>(b2 & ((1u << total_bits) - 1u));
+    }
+    int num_low_bits = total_bits - 8;
+    uint16_t res = static_cast<uint16_t>(static_cast<uint16_t>(b1) << num_low_bits);
+    uint16_t low = static_cast<uint16_t>(b2 & ((1u << num_low_bits) - 1u));
+    return static_cast<uint16_t>(res | low);
 }
 
 uint16_t Bits::FrontBitsToUInt16(int num_front_bits) const
 {
-    if (num_front_bits > 16) {
+    if (num_front_bits < 0 || num_front_bits > 16) {
         throw std::runtime_error("number of bits out of integer range");
     }
-    if (num_front_bits > container_.size() * 8) {
+    if (num_front_bits > num_bits_ || num_front_bits > static_cast<int>(container_.size()) * NumElementBits) {
         throw std::runtime_error("reach the limits of current data");
     }
-    int num_bytes = num_front_bits / NumElementBits;
-    Container bytes(num_bytes);
-    std::copy(std::begin(container_), std::begin(container_) + num_bytes, std::begin(bytes));
-    int extra_bits = num_front_bits % NumElementBits;
-    if (extra_bits > 0) {
-        // also retrieve the final byte
-        ElementType final_byte = container_[num_bytes];
-        final_byte &= MakeMask(extra_bits);
-        final_byte >>= (8 - extra_bits);
-        bytes.push_back(final_byte);
+    uint16_t res = 0;
+    for (int i = 0; i < num_front_bits; ++i) {
+        int byte_index = i / NumElementBits;
+        int bit_offset = NumElementBits - 1 - (i % NumElementBits);
+        uint16_t bit = static_cast<uint16_t>((container_[static_cast<std::size_t>(byte_index)] >> bit_offset) & 1u);
+        res = static_cast<uint16_t>((res << 1) | bit);
     }
-    return MakeInt16FromTwoBytes(bytes[0], bytes[1], num_front_bits);
+    return res;
 }
 
 void Bits::ShiftToLeft(int num_bits_to_shift)
 {
+    if (num_bits_to_shift < 0 || num_bits_to_shift > num_bits_) {
+        throw std::runtime_error("invalid number of bits to shift");
+    }
     int rm_n = (num_bits_to_shift / NumElementBits);
     if (rm_n > 0) {
         container_.erase(std::begin(container_), std::begin(container_) + rm_n);
@@ -81,9 +98,15 @@ void Bits::ShiftToLeft(int num_bits_to_shift)
 
 void Bits::AddBits(int num_bits, uint16_t val)
 {
+    if (num_bits < 0 || num_bits > 16) {
+        throw std::runtime_error("number of bits out of integer range");
+    }
+    if (num_bits == 0) {
+        return;
+    }
     int num_remaining_bits = num_bits;
     val <<= 16 - num_remaining_bits;
-    int num_extra_bits = 8 * container_.size() - num_bits_;
+    int num_extra_bits = (num_bits_ % NumElementBits == 0) ? 0 : (NumElementBits - num_bits_ % NumElementBits);
     if (num_extra_bits > 0) {
         uint16_t extra_bits = FirstNBits(num_extra_bits, val);
         container_[container_.size() - 1] += extra_bits;

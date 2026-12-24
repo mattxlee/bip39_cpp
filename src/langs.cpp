@@ -1,6 +1,11 @@
 #include "langs.h"
 
 #include <cassert>
+#include <cstddef>
+#include <stdexcept>
+#include <string>
+#include <unordered_map>
+#include <utility>
 
 namespace bip39 {
 
@@ -20514,7 +20519,7 @@ std::array<std::string, 2048> japanese_words = {
     "われる",
 };
 
-std::map<std::string, std::array<std::string, 2048>> langs = {
+std::map<std::string, std::array<std::string, 2048>> const langs = {
     {"chinese_simplified", chinese_simplified_words},
     {"chinese_traditional", chinese_traditional_words},
     {"czech", czech_words},
@@ -20543,22 +20548,59 @@ std::vector<std::string> GetLangList()
     return res;
 }
 
+namespace {
+
+using WordIndex = std::unordered_map<std::string_view, int>;
+
+std::map<std::string, WordIndex> const& GetAllWordIndexes()
+{
+    static std::map<std::string, WordIndex> const cache = [] {
+        std::map<std::string, WordIndex> res;
+        for (auto const& lang : langs) {
+            WordIndex index;
+            index.reserve(lang.second.size());
+            for (std::size_t i = 0; i < lang.second.size(); ++i) {
+                index.emplace(lang.second[i], static_cast<int>(i));
+            }
+            res.emplace(lang.first, std::move(index));
+        }
+        return res;
+    }();
+    return cache;
+}
+
+WordIndex const& GetWordIndex(std::string_view lang)
+{
+    auto const& cache = GetAllWordIndexes();
+    auto it = cache.find(std::string(lang));
+    if (it == std::cend(cache)) {
+        throw std::runtime_error("invalid lang name");
+    }
+    return it->second;
+}
+
+} // namespace
+
 int GetLangIndex(std::string_view lang, std::string_view word)
 {
-    auto const& store = langs[std::string(lang)];
-    for (int i = 0; i < 2048; ++i) {
-        if (store[i] == word) {
-            return i;
-        }
+    auto const& index = GetWordIndex(lang);
+    auto it = index.find(word);
+    if (it == std::cend(index)) {
+        return -1;
     }
-    return -1;
+    return it->second;
 }
 
 std::string GetLangWord(std::string_view lang, int index)
 {
-    assert(index >= 0 && index <= 2047);
-    auto const& store = langs[std::string(lang)];
-    return store[index];
+    if (index < 0 || index > 2047) {
+        throw std::runtime_error("word index out of range");
+    }
+    auto it = langs.find(std::string(lang));
+    if (it == std::cend(langs)) {
+        throw std::runtime_error("invalid lang name");
+    }
+    return it->second[static_cast<std::size_t>(index)];
 }
 
 } // namespace utils
