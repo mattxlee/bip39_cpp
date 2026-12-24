@@ -10,7 +10,7 @@ set(CMAKE_CXX_STANDARD 17)
 option(BUILD_MNTOOL "build mnemonic-toolbox binary" OFF)
 option(BUILD_TEST "generate test binaries" OFF)
 
-find_package(unofficial-utf8proc CONFIG REQUIRED)
+find_package(utf8proc CONFIG REQUIRED)
 find_package(OpenSSL REQUIRED)
 
 # bip39 library
@@ -29,10 +29,9 @@ add_library(bip39_cpp::bip39_cpp ALIAS bip39_cpp)
 # consumers still need them at link time (in this order, after bip39_cpp).
 # PRIVATE keeps them out of the public headers while CMake propagates them
 # to downstream targets as a link-only dependency.
-target_link_libraries(bip39_cpp PRIVATE utf8proc OpenSSL::Crypto)
+target_link_libraries(bip39_cpp PRIVATE utf8proc::utf8proc OpenSSL::Crypto)
 target_include_directories(bip39_cpp PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/include
-    ${utf8proc_SOURCE_DIR}
     ${OpenSSL_INCLUDE_DIR}
 )
 
