@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <vector>
 #include <map>
 
@@ -1679,6 +1680,25 @@ TEST(Mnemonic, CreateSeedRejectsInvalidUtf8)
     bip39::Mnemonic mnemonic(std::vector<uint8_t>(16, 0), "english");
     std::string invalid_utf8("\xff\xfe", 2);
     EXPECT_THROW(mnemonic.CreateSeed(invalid_utf8), std::runtime_error);
+}
+
+TEST(Mnemonic, CreateSeedRejectsNulCharacter)
+{
+    bip39::Mnemonic mnemonic(std::vector<uint8_t>(16, 0), "english");
+    std::string passphrase("a\0b", 3);
+    EXPECT_THROW(mnemonic.CreateSeed(passphrase), std::runtime_error);
+}
+
+TEST(Mnemonic, NormalizesWordListInput)
+{
+    auto entropy = bip39::ParseHex("f585c11aec520db57dd353c69554b21a89b20fb0650966fa0a9d6f74fd989d8f");
+    bip39::Mnemonic original(entropy, "spanish");
+    auto words = original.GetWordList();
+    auto it = std::find(words.begin(), words.end(), "ce\u0301lula");
+    ASSERT_NE(it, words.end());
+    *it = "c\u00e9lula";
+    bip39::Mnemonic normalized(words, "spanish");
+    EXPECT_EQ(normalized.GetEntropyData(), entropy);
 }
 
 TEST(RandomBytes, RejectsInvalidLength)

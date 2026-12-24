@@ -26,7 +26,7 @@ extern std::array<std::string, 2048> korean_words;
 extern std::array<std::string, 2048> portuguese_words;
 extern std::array<std::string, 2048> spanish_words;
 
-extern std::map<std::string, std::array<std::string, 2048>> langs;
+extern std::map<std::string, std::array<std::string, 2048>> const langs;
 
 namespace utils {
 

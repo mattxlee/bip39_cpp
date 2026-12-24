@@ -26,6 +26,25 @@ bool Mnemonic::IsValidEntropySize(std::size_t size)
     return size == 16 || size == 20 || size == 24 || size == 28 || size == 32;
 }
 
+namespace {
+
+std::string NormalizeString(std::string_view src)
+{
+    if (src.find('\0') != std::string_view::npos) {
+        throw std::runtime_error("invalid string: contains NUL character");
+    }
+    std::string input(src);
+    uint8_t* sz = utf8proc_NFKD(reinterpret_cast<uint8_t const*>(input.c_str()));
+    if (sz == nullptr) {
+        throw std::runtime_error("failed to normalize string: invalid UTF-8 input");
+    }
+    std::string res(reinterpret_cast<char const*>(sz));
+    utf8proc_free(sz);
+    return res;
+}
+
+} // namespace
+
 int Mnemonic::GetEntBitsByNumMnemonicSentences(int n)
 {
     if (!IsValidNumMnemonicSentences(n)) {
@@ -57,7 +76,7 @@ Mnemonic::Mnemonic(WordList const& word_list, std::string const& lang)
     }
     Bits bits;
     for (auto const& word : word_list) {
-        int index = utils::GetLangIndex(lang_, word);
+        int index = utils::GetLangIndex(lang_, NormalizeString(word));
         if (index == -1) {
             throw std::runtime_error("index of the word cannot be found");
         }
@@ -125,22 +144,6 @@ std::string const& Mnemonic::GetLang() const
 {
     return lang_;
 }
-
-namespace {
-
-std::string NormalizeString(std::string_view src)
-{
-    std::string input(src);
-    uint8_t* sz = utf8proc_NFKD(reinterpret_cast<uint8_t const*>(input.c_str()));
-    if (sz == nullptr) {
-        throw std::runtime_error("failed to normalize string: invalid UTF-8 input");
-    }
-    std::string res(reinterpret_cast<char const*>(sz));
-    utf8proc_free(sz);
-    return res;
-}
-
-} // namespace
 
 std::vector<uint8_t> Mnemonic::CreateSeed(std::string_view passphrase) const
 {

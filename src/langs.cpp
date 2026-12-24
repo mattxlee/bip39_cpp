@@ -20519,7 +20519,7 @@ std::array<std::string, 2048> japanese_words = {
     "われる",
 };
 
-std::map<std::string, std::array<std::string, 2048>> langs = {
+std::map<std::string, std::array<std::string, 2048>> const langs = {
     {"chinese_simplified", chinese_simplified_words},
     {"chinese_traditional", chinese_traditional_words},
     {"czech", czech_words},

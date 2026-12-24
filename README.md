@@ -121,7 +121,7 @@ std::vector<uint8_t> CreateSeed(std::string_view passphrase) const
 std::vector<uint8_t> CreateSeed(std::string_view passphrase, std::string_view lang) const
 ```
 
-The method `Mnemonic::CreateSeed` will use current entropy(mnemonic words) to create a seed with a passphrase string. The first overload uses the language stored in the `Mnemonic` object (the one passed to the constructor); the second overload uses the explicitly provided `lang`. You can also pass an empty string as the passphrase, but we strongly suggest a stronger passphrase should be passed to this method. A 512-bit(64 bytes) seed buffer will be returned. An exception is thrown if the passphrase is not valid UTF-8.
+The method `Mnemonic::CreateSeed` will use current entropy(mnemonic words) to create a seed with a passphrase string. The first overload uses the language stored in the `Mnemonic` object (the one passed to the constructor); the second overload uses the explicitly provided `lang`. You can also pass an empty string as the passphrase, but we strongly suggest a stronger passphrase should be passed to this method. A 512-bit(64 bytes) seed buffer will be returned. An exception is thrown if the passphrase is not valid UTF-8 or contains a NUL character.
 
 ### Entropy and words
 
