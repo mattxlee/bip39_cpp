@@ -1,7 +1,6 @@
 #include "mnemonic.h"
 
 #include <algorithm>
-#include <cstdlib>
 #include <stdexcept>
 #include <utility>
 
@@ -137,7 +136,7 @@ std::string NormalizeString(std::string_view src)
         throw std::runtime_error("failed to normalize string: invalid UTF-8 input");
     }
     std::string res(reinterpret_cast<char const*>(sz));
-    std::free(sz);
+    utf8proc_free(sz);
     return res;
 }
 

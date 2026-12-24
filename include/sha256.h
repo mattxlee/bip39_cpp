@@ -13,6 +13,10 @@ class SHA256 {
 public:
     SHA256();
 
+    SHA256(SHA256 const&) = delete;
+
+    SHA256& operator=(SHA256 const&) = delete;
+
     ~SHA256();
 
     void Update(void const* data, int n);

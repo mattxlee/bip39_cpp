@@ -11,8 +11,11 @@ Bits::Bits()
 
 Bits::Bits(std::vector<uint8_t> const& from, uint32_t num_bits)
     : container_(std::cbegin(from), std::cend(from))
-    , num_bits_(num_bits)
+    , num_bits_(static_cast<int>(num_bits))
 {
+    if (num_bits > from.size() * NumElementBits) {
+        throw std::runtime_error("number of bits exceeds the data size");
+    }
 }
 
 Bits::ElementType Bits::MakeMask(uint8_t num_bits)
@@ -48,7 +51,7 @@ uint16_t Bits::FrontBitsToUInt16(int num_front_bits) const
     if (num_front_bits < 0 || num_front_bits > 16) {
         throw std::runtime_error("number of bits out of integer range");
     }
-    if (num_front_bits > num_bits_) {
+    if (num_front_bits > num_bits_ || num_front_bits > static_cast<int>(container_.size()) * NumElementBits) {
         throw std::runtime_error("reach the limits of current data");
     }
     uint16_t res = 0;
@@ -63,6 +66,9 @@ uint16_t Bits::FrontBitsToUInt16(int num_front_bits) const
 
 void Bits::ShiftToLeft(int num_bits_to_shift)
 {
+    if (num_bits_to_shift < 0 || num_bits_to_shift > num_bits_) {
+        throw std::runtime_error("invalid number of bits to shift");
+    }
     int rm_n = (num_bits_to_shift / NumElementBits);
     if (rm_n > 0) {
         container_.erase(std::begin(container_), std::begin(container_) + rm_n);

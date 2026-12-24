@@ -20552,22 +20552,29 @@ namespace {
 
 using WordIndex = std::unordered_map<std::string_view, int>;
 
+std::map<std::string, WordIndex> const& GetAllWordIndexes()
+{
+    static std::map<std::string, WordIndex> const cache = [] {
+        std::map<std::string, WordIndex> res;
+        for (auto const& lang : langs) {
+            WordIndex index;
+            index.reserve(lang.second.size());
+            for (std::size_t i = 0; i < lang.second.size(); ++i) {
+                index.emplace(lang.second[i], static_cast<int>(i));
+            }
+            res.emplace(lang.first, std::move(index));
+        }
+        return res;
+    }();
+    return cache;
+}
+
 WordIndex const& GetWordIndex(std::string_view lang)
 {
-    static std::map<std::string, WordIndex> cache;
-    std::string key(lang);
-    auto it = cache.find(key);
+    auto const& cache = GetAllWordIndexes();
+    auto it = cache.find(std::string(lang));
     if (it == std::cend(cache)) {
-        auto lang_it = langs.find(key);
-        if (lang_it == std::cend(langs)) {
-            throw std::runtime_error("invalid lang name");
-        }
-        WordIndex index;
-        index.reserve(lang_it->second.size());
-        for (std::size_t i = 0; i < lang_it->second.size(); ++i) {
-            index.emplace(lang_it->second[i], static_cast<int>(i));
-        }
-        it = cache.emplace(key, std::move(index)).first;
+        throw std::runtime_error("invalid lang name");
     }
     return it->second;
 }

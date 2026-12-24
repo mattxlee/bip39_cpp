@@ -45,7 +45,7 @@ Before you do this step, the vcpkg should be initialized successfully and all th
 
 3. Prepare Makefile in easy way: `cmake ..`
 
-The script will will not build the binary of test cases in default, you can add arg: `-DBUILD_TEST=1` to prpeare the build script. After the compiling procedure, the test program should be ready from this path `build/bip39_test`. Run the program directly or run `make test` you should get the test result.
+The script will not build the binary of test cases in default, you can add arg: `-DBUILD_TEST=1` to prepare the build script. After the compiling procedure, the test program should be ready from this path `build/bip39_test`. Run the program directly or run `make test` you should get the test result.
 
 4. Run this command: `make` to start the compiling procedure, and the required binaries should be ready after the compiling procedure is finished without any error.
 
@@ -53,7 +53,7 @@ The script will will not build the binary of test cases in default, you can add 
 
 Combine the arg `-DBUILD_MNTOOL=1` to prepare the build script before starting the compiling procedure. The binary file of mnemonic generating tool should be ready from the path `build/mntool`.
 
-* Simply run commmand: `build/mntool` to generate a new mnemonic 24 sentences in english.
+* Simply run command: `build/mntool` to generate a new mnemonic 24 sentences in english.
 
 * Specify the number of sentences by adding arg: `-n [number]`. For example: run `build/mntool -n 12` will generate a mnemonic with 12 sentences.
 
@@ -107,7 +107,7 @@ Mnemonic(WordList const& word_list, std::string const& lang)
 ### Create Mnemonic object from entropy
 
 ```C++
-explicit Mnemonic(std::vector<uint8_t> entropy, std::string const& lang = "english")
+explicit Mnemonic(std::vector<uint8_t> entropy, std::string const& lang)
 ```
 
 * The entropy size must be 16, 20, 24, 28 or 32 bytes (128, 160, 192, 224 or 256 bits), otherwise the constructor will throw an exception
@@ -140,6 +140,8 @@ std::vector<uint8_t> const& GetEntropyData() const
 std::string const& GetLang() const
 ```
 
+The language stored in the object is the one passed to the constructor; `GetWordList(lang)` only converts using the given language and does not change the stored language. If a mnemonic may use a non-English language, pass that language to the constructor (or pass it explicitly to `CreateSeed`).
+
 ## Test
 
-All the test cases are downloaded from [https://github.com/trezor/python-mnemonic/blob/master/vectors.json](https://github.com/trezor/python-mnemonic/blob/master/vectors.json) and it has been converted into C++ source file `src/test.cpp`
+All the test cases are downloaded from [https://github.com/trezor/python-mnemonic/blob/master/vectors.json](https://github.com/trezor/python-mnemonic/blob/master/vectors.json) and it has been converted into C++ source file `src/test/test.cpp`

@@ -21,7 +21,7 @@ public:
 
     static int GetEntBitsByNumMnemonicSentences(int n);
 
-    explicit Mnemonic(std::vector<uint8_t> entropy, std::string const& lang = "english");
+    explicit Mnemonic(std::vector<uint8_t> entropy, std::string const& lang);
 
     Mnemonic(WordList const& word_list, std::string const& lang);
 
