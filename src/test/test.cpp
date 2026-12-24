@@ -9,8 +9,10 @@
 #include "toolbox.h"
 
 #include "bit_opts.h"
-
+#include "byteswap.h"
 #include "mnemonic.h"
+#include "random.h"
+#include "sha256.h"
 
 TEST(ToolBox, ParseHexString)
 {
@@ -1577,4 +1579,119 @@ TEST(Mnemonic, EntropyToWords)
             EXPECT_EQ(mnemonic2.GetEntropyData(), hash);
         }
     }
+}
+
+TEST(ToolBox, ParseHexRejectsInvalidInput)
+{
+    EXPECT_THROW(bip39::ParseHex("abc"), std::runtime_error);
+    EXPECT_THROW(bip39::ParseHex("zz"), std::runtime_error);
+    EXPECT_EQ(bip39::ParseHex("ABFF").size(), 2u);
+    EXPECT_EQ(bip39::ParseHex("ABFF")[0], 0xab);
+}
+
+TEST(ToolBox, ParseWordsRejectsEmptyDelimiter)
+{
+    EXPECT_THROW(bip39::ParseWords("a b", ""), std::runtime_error);
+}
+
+TEST(Bits, FrontBitsToUInt16)
+{
+    std::vector<uint8_t> data { 0x12, 0x34 };
+    bip39::Bits bits16(data, 16);
+    EXPECT_EQ(bits16.FrontBitsToUInt16(16), 0x1234);
+    EXPECT_EQ(bits16.FrontBitsToUInt16(8), 0x12);
+    EXPECT_EQ(bits16.FrontBitsToUInt16(4), 0x1);
+    std::vector<uint8_t> data11 { 0b11111010, 0b10100000 };
+    bip39::Bits bits11(data11, 11);
+    EXPECT_EQ(bits11.FrontBitsToUInt16(11), 2005);
+    EXPECT_THROW(bits11.FrontBitsToUInt16(12), std::runtime_error);
+    EXPECT_THROW(bits11.FrontBitsToUInt16(-1), std::runtime_error);
+}
+
+TEST(Bits, MakeInt16FromTwoBytes)
+{
+    EXPECT_EQ(bip39::Bits::MakeInt16FromTwoBytes(0x12, 0x34, 16), 0x1234);
+    EXPECT_EQ(bip39::Bits::MakeInt16FromTwoBytes(0b11111010, 0b101, 11), 2005);
+    EXPECT_EQ(bip39::Bits::MakeInt16FromTwoBytes(0xff, 0x0a, 4), 0x0a);
+    EXPECT_THROW(bip39::Bits::MakeInt16FromTwoBytes(0, 0, 17), std::runtime_error);
+    EXPECT_THROW(bip39::Bits::MakeInt16FromTwoBytes(0, 0, -1), std::runtime_error);
+}
+
+TEST(Bits, InvalidBitCount)
+{
+    EXPECT_THROW(bip39::Bits::MakeMask(9), std::runtime_error);
+    bip39::Bits bits;
+    EXPECT_THROW(bits.AddBits(17, 0), std::runtime_error);
+    EXPECT_THROW(bits.AddBits(-1, 0), std::runtime_error);
+}
+
+TEST(Bits, ByteSwap)
+{
+    EXPECT_EQ(bip39::ByteSwap(static_cast<uint16_t>(0x1234)), 0x3412);
+    EXPECT_EQ(bip39::ByteSwap(static_cast<uint32_t>(0x12345678)), 0x78563412u);
+    EXPECT_EQ(bip39::ByteSwap(static_cast<uint64_t>(0x0123456789abcdefull)), 0xefcdab8967452301ull);
+}
+
+TEST(Mnemonic, InvalidEntropySize)
+{
+    EXPECT_THROW(bip39::Mnemonic(std::vector<uint8_t>{}), std::runtime_error);
+    EXPECT_THROW(bip39::Mnemonic(std::vector<uint8_t>(1, 0)), std::runtime_error);
+    EXPECT_THROW(bip39::Mnemonic(std::vector<uint8_t>(17, 0)), std::runtime_error);
+    EXPECT_THROW(bip39::Mnemonic(std::vector<uint8_t>(33, 0)), std::runtime_error);
+}
+
+TEST(Mnemonic, InvalidLanguage)
+{
+    EXPECT_THROW(bip39::Mnemonic(std::vector<uint8_t>(16, 0), "unknown"), std::runtime_error);
+    auto words = bip39::Mnemonic(std::vector<uint8_t>(16, 0)).GetWordList("english");
+    EXPECT_THROW(bip39::Mnemonic(words, "unknown"), std::runtime_error);
+}
+
+TEST(Mnemonic, InvalidWords)
+{
+    auto words = bip39::Mnemonic(std::vector<uint8_t>(16, 0)).GetWordList("english");
+    auto too_short = words;
+    too_short.resize(11);
+    EXPECT_THROW(bip39::Mnemonic(too_short, "english"), std::runtime_error);
+    auto unknown_word = words;
+    unknown_word[0] = "notaword";
+    EXPECT_THROW(bip39::Mnemonic(unknown_word, "english"), std::runtime_error);
+    auto bad_checksum = words;
+    bad_checksum.back() = "zoo";
+    EXPECT_THROW(bip39::Mnemonic(bad_checksum, "english"), std::runtime_error);
+}
+
+TEST(Mnemonic, CreateSeedUsesStoredLanguage)
+{
+    bip39::Mnemonic mnemonic(std::vector<uint8_t>(16, 0), "japanese");
+    auto words = mnemonic.GetWordList();
+    bip39::Mnemonic from_words(words, "japanese");
+    EXPECT_EQ(from_words.GetLang(), "japanese");
+    EXPECT_EQ(mnemonic.CreateSeed("pass"), mnemonic.CreateSeed("pass", "japanese"));
+    EXPECT_EQ(from_words.CreateSeed("pass"), mnemonic.CreateSeed("pass", "japanese"));
+    EXPECT_NE(mnemonic.CreateSeed("pass"), mnemonic.CreateSeed("pass", "english"));
+}
+
+TEST(Mnemonic, CreateSeedRejectsInvalidUtf8)
+{
+    bip39::Mnemonic mnemonic(std::vector<uint8_t>(16, 0));
+    std::string invalid_utf8("\xff\xfe", 2);
+    EXPECT_THROW(mnemonic.CreateSeed(invalid_utf8), std::runtime_error);
+}
+
+TEST(RandomBytes, RejectsInvalidLength)
+{
+    EXPECT_THROW(bip39::RandomBytes(0), std::runtime_error);
+    EXPECT_THROW(bip39::RandomBytes(-1), std::runtime_error);
+    EXPECT_EQ(bip39::RandomBytes(16).Random().size(), 16u);
+}
+
+TEST(SHA256, RejectsUpdateAfterResult)
+{
+    bip39::SHA256 sha;
+    char const data[] = "abc";
+    sha.Update(data, 3);
+    auto const& res = sha.GetResult();
+    EXPECT_EQ(res.size(), 32u);
+    EXPECT_THROW(sha.Update(data, 3), std::runtime_error);
 }

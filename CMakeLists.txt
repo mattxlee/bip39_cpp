@@ -7,6 +7,8 @@ project(bip39_cpp VERSION 0.5 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 
+include(GNUInstallDirs)
+
 option(BUILD_MNTOOL "build mnemonic-toolbox binary" OFF)
 option(BUILD_TEST "generate test binaries" OFF)
 
@@ -30,9 +32,12 @@ add_library(bip39_cpp::bip39_cpp ALIAS bip39_cpp)
 # PRIVATE keeps them out of the public headers while CMake propagates them
 # to downstream targets as a link-only dependency.
 target_link_libraries(bip39_cpp PRIVATE utf8proc::utf8proc OpenSSL::Crypto)
-target_include_directories(bip39_cpp PRIVATE
-    ${CMAKE_CURRENT_SOURCE_DIR}/include
-    ${OpenSSL_INCLUDE_DIR}
+target_include_directories(bip39_cpp
+    PUBLIC
+        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+        $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
+    PRIVATE
+        ${OpenSSL_INCLUDE_DIR}
 )
 
 # bip39 test
@@ -42,11 +47,6 @@ if (BUILD_TEST)
         ./src/test/test.cpp
     )
     add_executable(bip39_test ${TEST_SRCS})
-    target_include_directories(
-        bip39_test PRIVATE
-        ${CMAKE_CURRENT_SOURCE_DIR}/include
-        ${googletest_SOURCE_DIR}/googletest/include
-    )
     target_link_libraries(bip39_test PRIVATE bip39_cpp GTest::gtest GTest::gtest_main)
 
     enable_testing()
@@ -58,7 +58,6 @@ if (BUILD_MNTOOL)
     find_package(cxxopts CONFIG REQUIRED)
     set(MNEMONICTOOL_SRC ./src/mnemonic-toolbox/main.cpp)
     add_executable(mntool ${MNEMONICTOOL_SRC})
-    target_include_directories(mntool PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
     target_link_libraries(mntool PRIVATE bip39_cpp cxxopts::cxxopts)
 endif()
 
@@ -66,14 +65,12 @@ endif()
 #   find_package(bip39_cpp CONFIG REQUIRED)
 #   target_link_libraries(my_app PRIVATE bip39_cpp::bip39_cpp)
 # CMake then links utf8proc/OpenSSL::Crypto automatically, in the right order.
-include(GNUInstallDirs)
 include(CMakePackageConfigHelpers)
 
 install(TARGETS bip39_cpp EXPORT bip39_cppTargets
     ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
     LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
     RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
-    INCLUDES DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}
 )
 install(DIRECTORY include/ DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}
     FILES_MATCHING PATTERN "*.h"

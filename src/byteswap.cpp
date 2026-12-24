@@ -2,15 +2,20 @@
 
 namespace bip39 {
 
-inline uint16_t __bswap_16(uint16_t x) { return (x >> 8) | (x << 8); }
+namespace {
 
-inline uint32_t __bswap_32(uint32_t x)
+uint16_t Bswap16(uint16_t x)
 {
-    return (
-        ((x & 0xff000000U) >> 24) | ((x & 0x00ff0000U) >> 8) | ((x & 0x0000ff00U) << 8) | ((x & 0x000000ffU) << 24));
+    return static_cast<uint16_t>((x >> 8) | (x << 8));
 }
 
-inline uint64_t __bswap_64(uint64_t x)
+uint32_t Bswap32(uint32_t x)
+{
+    return ((x & 0xff000000U) >> 24) | ((x & 0x00ff0000U) >> 8) | ((x & 0x0000ff00U) << 8) |
+           ((x & 0x000000ffU) << 24);
+}
+
+uint64_t Bswap64(uint64_t x)
 {
     return (((x & 0xff00000000000000ull) >> 56) | ((x & 0x00ff000000000000ull) >> 40) |
             ((x & 0x0000ff0000000000ull) >> 24) | ((x & 0x000000ff00000000ull) >> 8) |
@@ -18,19 +23,21 @@ inline uint64_t __bswap_64(uint64_t x)
             ((x & 0x000000000000ff00ull) << 40) | ((x & 0x00000000000000ffull) << 56));
 }
 
-inline uint16_t ByteSwap(uint16_t val)
+} // namespace
+
+uint16_t ByteSwap(uint16_t val)
 {
-    return __bswap_16(val);
+    return Bswap16(val);
 }
 
-inline uint32_t ByteSwap(uint32_t val)
+uint32_t ByteSwap(uint32_t val)
 {
-    return __bswap_32(val);
+    return Bswap32(val);
 }
 
-inline uint64_t ByteSwap(uint64_t val)
+uint64_t ByteSwap(uint64_t val)
 {
-    return __bswap_64(val);
+    return Bswap64(val);
 }
 
 } // namespace bip39

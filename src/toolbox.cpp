@@ -1,5 +1,9 @@
 #include "toolbox.h"
 
+#include <cctype>
+#include <cstddef>
+#include <stdexcept>
+
 #include <fstream>
 #include <sstream>
 
@@ -8,9 +12,9 @@ namespace bip39 {
 uint8_t CharToInt(char ch)
 {
     if (ch >= '0' && ch <= '9') {
-        return ch - '0';
+        return static_cast<uint8_t>(ch - '0');
     } else if (ch >= 'a' && ch <= 'f') {
-        return ch - 'a' + 0x0a;
+        return static_cast<uint8_t>(ch - 'a' + 0x0a);
     }
     throw std::runtime_error("invalid hex char");
 }
@@ -21,18 +25,19 @@ std::vector<uint8_t> ParseHex(std::string_view hex)
         throw std::runtime_error("invalid length of the incoming hex string");
     }
     std::vector<uint8_t> res;
+    res.reserve(hex.size() / 2);
     std::string str{hex};
     uint8_t val{0};
     bool paired{false};
-    for (auto i = std::begin(str); i != std::end(str); ++i) {
-        *i = std::tolower(*i);
-        val += CharToInt(*i);
+    for (auto& ch : str) {
+        ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
+        val = static_cast<uint8_t>(val + CharToInt(ch));
         if (paired) {
             res.push_back(val);
             val = 0;
             paired = false;
         } else {
-            val <<= 4;
+            val = static_cast<uint8_t>(val << 4);
             paired = true;
         }
     }
@@ -41,15 +46,18 @@ std::vector<uint8_t> ParseHex(std::string_view hex)
 
 std::vector<std::string> ParseWords(std::string_view words, std::string_view delimiter)
 {
+    if (delimiter.empty()) {
+        throw std::runtime_error("delimiter cannot be empty");
+    }
     std::vector<std::string> res;
-    int p{0};
-    int f = words.find(delimiter);
+    std::size_t p{0};
+    std::size_t f = words.find(delimiter);
     while (f != std::string_view::npos) {
-        res.push_back(std::string(words.substr(p, f - p)));
+        res.emplace_back(words.substr(p, f - p));
         p = f + delimiter.size();
         f = words.find(delimiter, p);
     }
-    res.push_back(std::string(words.substr(p)));
+    res.emplace_back(words.substr(p));
     return res;
 }
 
