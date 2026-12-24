@@ -117,6 +117,14 @@ seed: c55257c360c07c72029aebc1b53c05ed0362ada38ead3e3e9efa3708e53495531f09a69875
 
 The `mnemonic (<lang>): ...` line is always printed. `entropy:` is printed when `--entropy` is used in generate mode, and always in `--from-entropy`/`--from-mnemonic` modes. `seed:` is printed only when `--seed` is given.
 
+### Randomness and security
+
+In generate mode (running `mntool` with `-n`/`--num`), entropy is produced by `RandomBytes` (`src/random.cpp`), which calls OpenSSL's `RAND_bytes`. `RAND_bytes` is a cryptographically secure pseudorandom number generator (CSPRNG) seeded from the operating system's entropy source (for example `getrandom`/`/dev/urandom` on Linux, `BCryptGenRandom` on Windows, and the OS entropy APIs on macOS). Its return value is checked: if OpenSSL fails to produce random bytes, `mntool` reports an error and exits with code 1 instead of falling back to weak or zero-filled entropy.
+
+The entropy length is 128, 160, 192, 224 or 256 bits for 12, 15, 18, 21 or 24 words respectively. The BIP39 checksum is derived from that entropy with SHA-256 and does not add entropy.
+
+Generation is therefore cryptographically secure to the same extent as the OpenSSL library and the operating system's entropy source on the machine where it runs. It does not protect against a compromised system, an outdated or misconfigured OpenSSL build, or an attacker who can observe terminal output, shell history/process arguments (for `-p`), or generated mnemonics/entropy/seeds. Keep generated secrets private and run `mntool` on a trusted, up-to-date system. The `--from-entropy` mode does not generate random bytes; it uses the entropy supplied by the caller.
+
 ## How to use the library
 
 ### Via CMake (recommended)

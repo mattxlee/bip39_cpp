@@ -117,6 +117,14 @@ seed: c55257c360c07c72029aebc1b53c05ed0362ada38ead3e3e9efa3708e53495531f09a69875
 
 `mnemonic (<lang>): ...` 行总是会输出。生成模式下使用 `--entropy` 时输出 `entropy:`，在 `--from-entropy`/`--from-mnemonic` 模式下总是输出 `entropy:`。只有指定 `--seed` 时才输出 `seed:`。
 
+### 随机数与安全性
+
+在生成模式（使用 `-n`/`--num` 运行 `mntool`）下，熵由 `RandomBytes`（`src/random.cpp`）生成，它调用 OpenSSL 的 `RAND_bytes`。`RAND_bytes` 是密码学安全的伪随机数生成器（CSPRNG），其种子来自操作系统的熵源（例如 Linux 上的 `getrandom`/`/dev/urandom`、Windows 上的 `BCryptGenRandom` 以及 macOS 上的系统熵 API）。`mntool` 会检查其返回值：如果 OpenSSL 无法生成随机字节，程序会报错并以退出码 1 退出，而不会退回到弱随机数或全零熵。
+
+12、15、18、21、24 词对应的熵长度分别为 128、160、192、224、256 位。BIP39 校验和由该熵通过 SHA-256 计算得到，不会增加额外熵。
+
+因此，生成过程的安全性取决于运行机器上的 OpenSSL 库和操作系统熵源的安全程度。它无法防御已被入侵的系统、过时或配置错误的 OpenSSL，以及能够观察终端输出、shell 历史/进程参数（`-p`）或生成助记词/熵/种子的攻击者。请妥善保管生成的敏感信息，并在可信、及时更新的系统上运行 `mntool`。`--from-entropy` 模式不会生成随机字节，而是使用调用方提供的熵。
+
 ## 如何使用库
 
 ### 通过 CMake（推荐）
