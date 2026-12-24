@@ -63,6 +63,31 @@ Combine the arg `-DBUILD_MNTOOL=1` to prepare the build script before starting t
 
 ## How to use the library
 
+### Via CMake (recommended)
+
+Build and install this library first (`cmake -DCMAKE_INSTALL_PREFIX=<prefix> .. && make install`), then in your own project:
+
+```cmake
+find_package(bip39_cpp CONFIG REQUIRED)
+target_link_libraries(my_program PRIVATE bip39_cpp::bip39_cpp)
+```
+
+CMake automatically links the dependencies (`utf8proc`, `OpenSSL::Crypto`) in the correct order. Note that `--host-triplet x64-mingw-static` builds **static** dependencies, so point `CMAKE_PREFIX_PATH` (or `bip39_cpp_DIR`) at the install/vcpkg-installed directory and use the same triplet in your project.
+
+### Manual linking with g++ (static library)
+
+If you link `libbip39_cpp.a` by hand, the linker resolves static libraries left-to-right, so the dependencies must come **after** `-lbip39_cpp` (putting `-lutf8proc` first causes `undefined reference to 'utf8proc_NFKD'`):
+
+```bash
+g++ --std=c++17 main.cpp \
+  -I/path/to/bip39_cpp/include \
+  -L/path/to/bip39_cpp/build -lbip39_cpp \
+  -L/path/to/vcpkg_installed/x64-mingw-static/lib -lutf8proc -lcrypto \
+  -o my_program
+```
+
+Only `OpenSSL::Crypto` (`-lcrypto`) is needed, not `-lssl`.
+
 The main class to convert between entropy and words is `Mnemonic`, the class is included by `src/mnemonic.hpp`. An object of `Mnemonic` can also create a seed with a passphrase string.
 
 ### Create Mnemonic object from words
