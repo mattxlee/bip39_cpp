@@ -1,3 +1,5 @@
+# Registered only on non-Windows hosts: Windows argv is UTF-16, so raw invalid
+# UTF-8 bytes cannot be reliably passed through the command line.
 if(NOT DEFINED MNTOOL)
     message(FATAL_ERROR "MNTOOL is not defined")
 endif()

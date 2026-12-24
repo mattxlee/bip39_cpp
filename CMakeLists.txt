@@ -200,10 +200,17 @@ if (BUILD_MNTOOL)
             ARGS "--from-mnemonic|-|--lang|english"
             INPUT_FILE "${MNTOOL_TEST_DIR}/mntool_test_empty.txt"
             EXPECTED_EXIT 1 EXPECT_STDERR_NONEMPTY 1)
-        add_test(NAME MnToolInvalidUtf8Passphrase
+        add_test(NAME MnToolInvalidMnemonicUtf8
             COMMAND ${CMAKE_COMMAND}
                 "-DMNTOOL=$<TARGET_FILE:mntool>"
-                -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/TestMntoolInvalidUtf8.cmake")
+                "-DWORK_DIR=${MNTOOL_TEST_DIR}"
+                -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/TestMntoolInvalidMnemonicUtf8.cmake")
+        if(NOT WIN32)
+            add_test(NAME MnToolInvalidUtf8Passphrase
+                COMMAND ${CMAKE_COMMAND}
+                    "-DMNTOOL=$<TARGET_FILE:mntool>"
+                    -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/TestMntoolInvalidUtf8.cmake")
+        endif()
     endif()
 endif()
 

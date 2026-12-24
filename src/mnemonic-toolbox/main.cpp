@@ -122,7 +122,7 @@ int main(int argc, char *argv[])
         ("e,from-entropy", "Create a mnemonic from the given entropy in hex instead of random bytes", cxxopts::value<std::string>())
         ("m,from-mnemonic", "Validate an existing mnemonic and print its entropy; use '-' to read from stdin", cxxopts::value<std::string>())
         ("entropy", "Print the entropy in hex (always printed with --from-entropy/--from-mnemonic)")
-        ("p,passphrase", "Passphrase used with --seed", cxxopts::value<std::string>()->default_value(""))
+        ("p,passphrase", "Passphrase used with --seed (note: visible in shell history and process list)", cxxopts::value<std::string>()->default_value(""))
         ("seed", "Print the BIP39 seed in hex")
         ;
     try {

@@ -61,7 +61,7 @@ Combine the arg `-DBUILD_MNTOOL=1` to prepare the build script before starting t
 
 * Print the generated entropy: add `--entropy` to print `entropy: <hex>`. For example: `build/mntool -n 12 --entropy`.
 
-* Print the BIP39 seed: add `--seed`, optionally with `-p [passphrase]` (default empty passphrase). For example: `build/mntool -n 12 --seed -p TREZOR`. `--passphrase` requires `--seed`. The seed is derived with PBKDF2-HMAC-SHA512 (2048 rounds, 64 bytes).
+* Print the BIP39 seed: add `--seed`, optionally with `-p [passphrase]` (default empty passphrase). For example: `build/mntool -n 12 --seed -p TREZOR`. `--passphrase` requires `--seed`. The seed is derived with PBKDF2-HMAC-SHA512 (2048 rounds, 64 bytes). Note that a passphrase passed on the command line is visible in shell history and process listings; prefer an empty passphrase or be aware of this exposure when running in shared environments.
 
 * Create a mnemonic from an existing entropy hex string: `build/mntool --from-entropy <hex> -l english` (entropy must be 16, 20, 24, 28 or 32 bytes; the mnemonic and entropy lines are printed).
 
