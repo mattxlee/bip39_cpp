@@ -1,5 +1,7 @@
 # BIP39 C++ implementation
 
+English | [日本語](README.ja.md) | [한국어](README.ko.md)
+
 Another BIP39 implementation written in C++.
 
 [BIP039](https://github.com/bitcoin/bips/blob/master/bip-0039.mediawiki)
@@ -49,27 +51,63 @@ The script will not build the binary of test cases in default, you can add arg: 
 
 4. Run this command: `make` to start the compiling procedure, and the required binaries should be ready after the compiling procedure is finished without any error.
 
-## How to use the mnemonic generating tool
+## How to use the mnemonic generating tool (`mntool`)
 
-Combine the arg `-DBUILD_MNTOOL=1` to prepare the build script before starting the compiling procedure. The binary file of mnemonic generating tool should be ready from the path `build/mntool`.
+Build with `-DBUILD_MNTOOL=1` before compiling:
 
-* Simply run command: `build/mntool` to generate a new mnemonic 24 sentences in english.
+```bash
+cmake -S . -B build -DBUILD_MNTOOL=1
+cmake --build build
+```
 
-* Specify the number of sentences by adding arg: `-n [number]`. For example: run `build/mntool -n 12` will generate a mnemonic with 12 sentences.
+The executable is `build/mntool`.
 
-* Specify the language name by adding arg: `-l [lang name]`, the default language name is `english`.
+### Options
 
-* Print the generated entropy: add `--entropy` to print `entropy: <hex>`. For example: `build/mntool -n 12 --entropy`.
+| Option | Description | Default |
+| --- | --- | --- |
+| `-h`, `--help` | Show help and the list of supported languages | - |
+| `-n`, `--num <number>` | Number of words to generate: 12, 15, 18, 21 or 24 | `24` |
+| `-l`, `--lang <name>` | Mnemonic language: `chinese_simplified`, `chinese_traditional`, `czech`, `english`, `french`, `italian`, `japanese`, `korean`, `portuguese`, `spanish` | `english` |
+| `-e`, `--from-entropy <hex>` | Create a mnemonic from a hex entropy string (16, 20, 24, 28 or 32 bytes) instead of random bytes | - |
+| `-m`, `--from-mnemonic <words>` | Validate an existing mnemonic and print its entropy; use `-` to read the mnemonic from stdin | - |
+| `--entropy` | Print `entropy: <hex>` in generate mode (always printed in conversion modes) | off |
+| `--seed` | Print `seed: <hex>` using `CreateSeed` (PBKDF2-HMAC-SHA512, 2048 rounds, 64 bytes) | off |
+| `-p`, `--passphrase <str>` | Passphrase used with `--seed`; requires `--seed` | empty |
 
-* Print the BIP39 seed: add `--seed`, optionally with `-p [passphrase]` (default empty passphrase). For example: `build/mntool -n 12 --seed -p TREZOR`. `--passphrase` requires `--seed`. The seed is derived with PBKDF2-HMAC-SHA512 (2048 rounds, 64 bytes). Note that a passphrase passed on the command line is visible in shell history and process listings; prefer an empty passphrase or be aware of this exposure when running in shared environments.
+Notes:
 
-* Create a mnemonic from an existing entropy hex string: `build/mntool --from-entropy <hex> -l english` (entropy must be 16, 20, 24, 28 or 32 bytes; the mnemonic and entropy lines are printed).
+* `--from-entropy` and `--from-mnemonic` cannot be used together, and neither can be combined with an explicit `--num`.
+* `--from-mnemonic -` accepts both ASCII whitespace and the Japanese ideographic space (U+3000) as separators.
+* A passphrase passed on the command line is visible in shell history and process listings; be aware of this exposure when running in shared environments.
+* Errors (invalid options, invalid language, invalid entropy/hex, invalid mnemonic or checksum, invalid UTF-8, conflicting options) are written to stderr and exit with code 1.
 
-* Validate an existing mnemonic and print its entropy: `build/mntool --from-mnemonic "<words>" -l english`. Use `--from-mnemonic -` to read the mnemonic from stdin. Both ASCII whitespace and the Japanese ideographic space are accepted as separators. Add `--seed` (and `-p`) to also print the seed.
+### Examples
 
-* `--from-entropy`/`--from-mnemonic` cannot be used together, and neither can be combined with an explicit `--num`.
+```bash
+# Generate a random 24-word English mnemonic (default)
+./build/mntool
 
-* Output format:
+# Generate 12 words in English, Japanese or Korean
+./build/mntool -n 12 -l english
+./build/mntool -n 12 -l japanese
+./build/mntool -n 12 -l korean
+
+# Print entropy and seed
+./build/mntool -n 12 --entropy --seed -p TREZOR
+
+# Create a mnemonic from entropy (16-32 bytes in hex)
+./build/mntool --from-entropy 00000000000000000000000000000000 -l english
+
+# Validate an existing mnemonic and print entropy/seed
+./build/mntool --from-mnemonic "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about" -l english --seed -p TREZOR
+
+# Read the mnemonic from stdin
+printf 'abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about\n' \
+  | ./build/mntool --from-mnemonic - -l english
+```
+
+### Output format
 
 ```text
 mnemonic (english): abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about
@@ -77,9 +115,7 @@ entropy: 00000000000000000000000000000000
 seed: c55257c360c07c72029aebc1b53c05ed0362ada38ead3e3e9efa3708e53495531f09a6987599d18264c1e1c92f2cf141630c7a3c4ab7c81b2f001698e7463b04
 ```
 
-  `entropy:` is printed when `--entropy` is used in generate mode, and always in `--from-entropy`/`--from-mnemonic` modes. `seed:` is printed only when `--seed` is given.
-
-* Check help doc by adding arg: `-h`, you can find all supported language names and options from the help doc.
+The `mnemonic (<lang>): ...` line is always printed. `entropy:` is printed when `--entropy` is used in generate mode, and always in `--from-entropy`/`--from-mnemonic` modes. `seed:` is printed only when `--seed` is given.
 
 ## How to use the library
 
