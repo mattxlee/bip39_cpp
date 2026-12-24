@@ -44,6 +44,18 @@ std::vector<uint8_t> ParseHex(std::string_view hex)
     return res;
 }
 
+std::string ToHex(std::vector<uint8_t> const& data)
+{
+    static char const digits[] = "0123456789abcdef";
+    std::string res;
+    res.reserve(data.size() * 2);
+    for (uint8_t byte : data) {
+        res.push_back(digits[(byte >> 4) & 0x0f]);
+        res.push_back(digits[byte & 0x0f]);
+    }
+    return res;
+}
+
 std::vector<std::string> ParseWords(std::string_view words, std::string_view delimiter)
 {
     if (delimiter.empty()) {

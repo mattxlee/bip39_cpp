@@ -57,9 +57,29 @@ Combine the arg `-DBUILD_MNTOOL=1` to prepare the build script before starting t
 
 * Specify the number of sentences by adding arg: `-n [number]`. For example: run `build/mntool -n 12` will generate a mnemonic with 12 sentences.
 
-* Specify the language name of the new mnemonic by adding arg: `-l [lang name]`, the default language name is `english`.
+* Specify the language name by adding arg: `-l [lang name]`, the default language name is `english`.
 
-* Check help doc by adding arg: `-h`, you can find all supported language names from the help doc.
+* Print the generated entropy: add `--entropy` to print `entropy: <hex>`. For example: `build/mntool -n 12 --entropy`.
+
+* Print the BIP39 seed: add `--seed`, optionally with `-p [passphrase]` (default empty passphrase). For example: `build/mntool -n 12 --seed -p TREZOR`. `--passphrase` requires `--seed`. The seed is derived with PBKDF2-HMAC-SHA512 (2048 rounds, 64 bytes). Note that a passphrase passed on the command line is visible in shell history and process listings; prefer an empty passphrase or be aware of this exposure when running in shared environments.
+
+* Create a mnemonic from an existing entropy hex string: `build/mntool --from-entropy <hex> -l english` (entropy must be 16, 20, 24, 28 or 32 bytes; the mnemonic and entropy lines are printed).
+
+* Validate an existing mnemonic and print its entropy: `build/mntool --from-mnemonic "<words>" -l english`. Use `--from-mnemonic -` to read the mnemonic from stdin. Both ASCII whitespace and the Japanese ideographic space are accepted as separators. Add `--seed` (and `-p`) to also print the seed.
+
+* `--from-entropy`/`--from-mnemonic` cannot be used together, and neither can be combined with an explicit `--num`.
+
+* Output format:
+
+```text
+mnemonic (english): abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about
+entropy: 00000000000000000000000000000000
+seed: c55257c360c07c72029aebc1b53c05ed0362ada38ead3e3e9efa3708e53495531f09a6987599d18264c1e1c92f2cf141630c7a3c4ab7c81b2f001698e7463b04
+```
+
+  `entropy:` is printed when `--entropy` is used in generate mode, and always in `--from-entropy`/`--from-mnemonic` modes. `seed:` is printed only when `--seed` is given.
+
+* Check help doc by adding arg: `-h`, you can find all supported language names and options from the help doc.
 
 ## How to use the library
 

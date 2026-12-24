@@ -1597,6 +1597,14 @@ TEST(ToolBox, ParseWordsRejectsEmptyDelimiter)
     EXPECT_THROW(bip39::ParseWords("a b", ""), std::runtime_error);
 }
 
+TEST(ToolBox, ToHex)
+{
+    EXPECT_EQ(bip39::ToHex({}), "");
+    EXPECT_EQ(bip39::ToHex({ 0x00, 0x0f, 0xab, 0xff }), "000fabff");
+    auto data = bip39::ParseHex("deadBEEF");
+    EXPECT_EQ(bip39::ToHex(data), "deadbeef");
+}
+
 TEST(Bits, FrontBitsToUInt16)
 {
     std::vector<uint8_t> data { 0x12, 0x34 };

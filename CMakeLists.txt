@@ -61,16 +61,156 @@ if (BUILD_MNTOOL)
     target_link_libraries(mntool PRIVATE bip39_cpp cxxopts::cxxopts)
 
     if (BUILD_TEST)
-        add_test(NAME MnToolHelp COMMAND mntool -h)
-        add_test(NAME MnToolGenerate COMMAND mntool -n 12 -l english)
-        add_test(NAME MnToolGenerateJapanese COMMAND mntool -n 24 -l japanese)
-        add_test(NAME MnToolInvalidSentenceCount COMMAND mntool -n 13)
-        add_test(NAME MnToolInvalidLanguage COMMAND mntool -l unknown)
-        add_test(NAME MnToolUnknownOption COMMAND mntool --unknown-option)
-        set_tests_properties(
-            MnToolInvalidSentenceCount MnToolInvalidLanguage MnToolUnknownOption
-            PROPERTIES WILL_FAIL TRUE
-        )
+        set(MNTOOL_TEST_DIR "${CMAKE_CURRENT_BINARY_DIR}")
+        set(MNTOOL_CASE_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/cmake/RunMntoolCase.cmake")
+        file(WRITE "${MNTOOL_TEST_DIR}/mntool_expected_from_entropy.txt"
+            "mnemonic (english): abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about\nentropy: 00000000000000000000000000000000\n")
+        file(WRITE "${MNTOOL_TEST_DIR}/mntool_expected_from_entropy_seed.txt"
+            "mnemonic (english): abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about\nentropy: 00000000000000000000000000000000\nseed: c55257c360c07c72029aebc1b53c05ed0362ada38ead3e3e9efa3708e53495531f09a6987599d18264c1e1c92f2cf141630c7a3c4ab7c81b2f001698e7463b04\n")
+        file(WRITE "${MNTOOL_TEST_DIR}/mntool_test_mnemonic.txt"
+            "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about\n")
+        file(WRITE "${MNTOOL_TEST_DIR}/mntool_test_bad_mnemonic.txt"
+            "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon\n")
+        file(WRITE "${MNTOOL_TEST_DIR}/mntool_test_empty.txt" "")
+
+        macro(add_mntool_case name)
+            cmake_parse_arguments(MT "" "ARGS;INPUT_FILE;EXPECTED_EXIT;EXPECTED_OUTPUT_FILE;EXPECTED_STDOUT_REGEX;EXPECT_STDERR_NONEMPTY" "" ${ARGN})
+            set(_cmd ${CMAKE_COMMAND} "-DMNTOOL=$<TARGET_FILE:mntool>")
+            if(DEFINED MT_ARGS)
+                list(APPEND _cmd "-DARGS=${MT_ARGS}")
+            endif()
+            if(DEFINED MT_INPUT_FILE)
+                list(APPEND _cmd "-DINPUT_FILE=${MT_INPUT_FILE}")
+            endif()
+            if(DEFINED MT_EXPECTED_EXIT)
+                list(APPEND _cmd "-DEXPECTED_EXIT=${MT_EXPECTED_EXIT}")
+            endif()
+            if(DEFINED MT_EXPECTED_OUTPUT_FILE)
+                list(APPEND _cmd "-DEXPECTED_OUTPUT_FILE=${MT_EXPECTED_OUTPUT_FILE}")
+            endif()
+            if(DEFINED MT_EXPECTED_STDOUT_REGEX)
+                list(APPEND _cmd "-DEXPECTED_STDOUT_REGEX=${MT_EXPECTED_STDOUT_REGEX}")
+            endif()
+            if(DEFINED MT_EXPECT_STDERR_NONEMPTY)
+                list(APPEND _cmd "-DEXPECT_STDERR_NONEMPTY=${MT_EXPECT_STDERR_NONEMPTY}")
+            endif()
+            add_test(NAME ${name} COMMAND ${_cmd} -P "${MNTOOL_CASE_SCRIPT}")
+        endmacro()
+
+        add_mntool_case(MnToolHelp
+            ARGS "-h"
+            EXPECTED_STDOUT_REGEX "--from-entropy||--from-mnemonic||--entropy||--seed")
+        add_mntool_case(MnToolGenerate
+            ARGS "-n|12|-l|english"
+            EXPECTED_STDOUT_REGEX "mnemonic")
+        add_mntool_case(MnToolGenerateJapanese
+            ARGS "-n|24|-l|japanese"
+            EXPECTED_STDOUT_REGEX "mnemonic")
+        add_mntool_case(MnToolGenerateDefault
+            EXPECTED_STDOUT_REGEX "mnemonic")
+        foreach(num 15 18 21)
+            add_mntool_case(MnToolGenerateNum${num}
+                ARGS "--num|${num}|--lang|english"
+                EXPECTED_STDOUT_REGEX "mnemonic")
+        endforeach()
+        add_mntool_case(MnToolGenerateWithEntropy
+            ARGS "--num|12|--entropy"
+            EXPECTED_STDOUT_REGEX "entropy: [0-9a-f]+")
+        add_mntool_case(MnToolGenerateWithSeed
+            ARGS "-n|12|--seed|-p|TREZOR"
+            EXPECTED_STDOUT_REGEX "seed: [0-9a-f]+")
+
+        add_mntool_case(MnToolFromEntropy
+            ARGS "--from-entropy|00000000000000000000000000000000|--lang|english"
+            EXPECTED_OUTPUT_FILE "${MNTOOL_TEST_DIR}/mntool_expected_from_entropy.txt")
+        add_mntool_case(MnToolFromEntropyWithEntropyFlag
+            ARGS "--from-entropy|00000000000000000000000000000000|--lang|english|--entropy"
+            EXPECTED_OUTPUT_FILE "${MNTOOL_TEST_DIR}/mntool_expected_from_entropy.txt")
+        add_mntool_case(MnToolFromEntropySeed
+            ARGS "--from-entropy|00000000000000000000000000000000|--lang|english|--seed|--passphrase|TREZOR"
+            EXPECTED_OUTPUT_FILE "${MNTOOL_TEST_DIR}/mntool_expected_from_entropy_seed.txt")
+        add_mntool_case(MnToolFromEntropySeedDefaultPassphrase
+            ARGS "--from-entropy|00000000000000000000000000000000|--seed"
+            EXPECTED_STDOUT_REGEX "seed: 5eb00bbddcf069084889a8ab9155568165f5c453ccb85e70811aaed6f6da5fc19a5ac40b389cd370d086206dec8aa6c43daea6690f20ad3d8d48b2d2ce9e38e4")
+        add_mntool_case(MnToolFromEntropyUppercase
+            ARGS "--from-entropy|0000000000000000000000000000000A|--lang|english"
+            EXPECTED_STDOUT_REGEX "entropy: 0000000000000000000000000000000a")
+        foreach(entropy_bytes 20 24 28 32)
+            math(EXPR hex_len "${entropy_bytes} * 2")
+            string(REPEAT "0" ${hex_len} zero_hex)
+            add_mntool_case(MnToolFromEntropySize${entropy_bytes}
+                ARGS "--from-entropy|${zero_hex}|--lang|english"
+                EXPECTED_STDOUT_REGEX "entropy: ${zero_hex}")
+        endforeach()
+
+        add_mntool_case(MnToolFromMnemonic
+            ARGS "--from-mnemonic|abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about|--lang|english"
+            EXPECTED_OUTPUT_FILE "${MNTOOL_TEST_DIR}/mntool_expected_from_entropy.txt")
+        add_mntool_case(MnToolFromMnemonicStdin
+            ARGS "--from-mnemonic|-|--lang|english|--seed|--passphrase|TREZOR"
+            INPUT_FILE "${MNTOOL_TEST_DIR}/mntool_test_mnemonic.txt"
+            EXPECTED_OUTPUT_FILE "${MNTOOL_TEST_DIR}/mntool_expected_from_entropy_seed.txt")
+        add_test(NAME MnToolFromMnemonicJapanese
+            COMMAND ${CMAKE_COMMAND}
+                "-DMNTOOL=$<TARGET_FILE:mntool>"
+                "-DWORK_DIR=${MNTOOL_TEST_DIR}"
+                -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/TestMntoolJapanese.cmake")
+
+        add_mntool_case(MnToolInvalidSentenceCount ARGS "-n|13" EXPECTED_EXIT 1 EXPECT_STDERR_NONEMPTY 1)
+        add_mntool_case(MnToolInvalidLanguage ARGS "-l|unknown" EXPECTED_EXIT 1 EXPECT_STDERR_NONEMPTY 1)
+        add_mntool_case(MnToolUnknownOption ARGS "--unknown-option" EXPECTED_EXIT 1 EXPECT_STDERR_NONEMPTY 1)
+        add_mntool_case(MnToolConflictEntropyMnemonic
+            ARGS "--from-entropy|00000000000000000000000000000000|--from-mnemonic|abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about"
+            EXPECTED_EXIT 1 EXPECT_STDERR_NONEMPTY 1)
+        add_mntool_case(MnToolConflictNumWithEntropy
+            ARGS "--from-entropy|00000000000000000000000000000000|--num|12"
+            EXPECTED_EXIT 1 EXPECT_STDERR_NONEMPTY 1)
+        add_mntool_case(MnToolConflictNumWithMnemonic
+            ARGS "--from-mnemonic|abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about|--num|12"
+            EXPECTED_EXIT 1 EXPECT_STDERR_NONEMPTY 1)
+        add_mntool_case(MnToolInvalidEntropyHex
+            ARGS "--from-entropy|zz"
+            EXPECTED_EXIT 1 EXPECT_STDERR_NONEMPTY 1)
+        add_mntool_case(MnToolInvalidEntropyOddHex
+            ARGS "--from-entropy|000"
+            EXPECTED_EXIT 1 EXPECT_STDERR_NONEMPTY 1)
+        add_mntool_case(MnToolInvalidEntropySize
+            ARGS "--from-entropy|00"
+            EXPECTED_EXIT 1 EXPECT_STDERR_NONEMPTY 1)
+        add_mntool_case(MnToolInvalidMnemonicChecksum
+            ARGS "--from-mnemonic|abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon|--lang|english"
+            EXPECTED_EXIT 1 EXPECT_STDERR_NONEMPTY 1)
+        add_mntool_case(MnToolInvalidMnemonicWordCount
+            ARGS "--from-mnemonic|abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon|--lang|english"
+            EXPECTED_EXIT 1 EXPECT_STDERR_NONEMPTY 1)
+        add_mntool_case(MnToolInvalidMnemonicWord
+            ARGS "--from-mnemonic|notaword abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about|--lang|english"
+            EXPECTED_EXIT 1 EXPECT_STDERR_NONEMPTY 1)
+        add_mntool_case(MnToolInvalidMnemonicLanguage
+            ARGS "--from-mnemonic|abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about|--lang|unknown"
+            EXPECTED_EXIT 1 EXPECT_STDERR_NONEMPTY 1)
+        add_mntool_case(MnToolPassphraseWithoutSeed
+            ARGS "--passphrase|secret"
+            EXPECTED_EXIT 1 EXPECT_STDERR_NONEMPTY 1)
+        add_mntool_case(MnToolFromMnemonicStdinBadChecksum
+            ARGS "--from-mnemonic|-|--lang|english"
+            INPUT_FILE "${MNTOOL_TEST_DIR}/mntool_test_bad_mnemonic.txt"
+            EXPECTED_EXIT 1 EXPECT_STDERR_NONEMPTY 1)
+        add_mntool_case(MnToolFromMnemonicStdinEmpty
+            ARGS "--from-mnemonic|-|--lang|english"
+            INPUT_FILE "${MNTOOL_TEST_DIR}/mntool_test_empty.txt"
+            EXPECTED_EXIT 1 EXPECT_STDERR_NONEMPTY 1)
+        add_test(NAME MnToolInvalidMnemonicUtf8
+            COMMAND ${CMAKE_COMMAND}
+                "-DMNTOOL=$<TARGET_FILE:mntool>"
+                "-DWORK_DIR=${MNTOOL_TEST_DIR}"
+                -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/TestMntoolInvalidMnemonicUtf8.cmake")
+        if(NOT WIN32)
+            add_test(NAME MnToolInvalidUtf8Passphrase
+                COMMAND ${CMAKE_COMMAND}
+                    "-DMNTOOL=$<TARGET_FILE:mntool>"
+                    -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/TestMntoolInvalidUtf8.cmake")
+        endif()
     endif()
 endif()
 
