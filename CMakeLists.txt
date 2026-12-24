@@ -61,6 +61,7 @@ if (BUILD_MNTOOL)
     target_link_libraries(mntool PRIVATE bip39_cpp cxxopts::cxxopts)
 
     if (BUILD_TEST)
+        add_test(NAME MnToolHelp COMMAND mntool -h)
         add_test(NAME MnToolGenerate COMMAND mntool -n 12 -l english)
         add_test(NAME MnToolGenerateJapanese COMMAND mntool -n 24 -l japanese)
         add_test(NAME MnToolInvalidSentenceCount COMMAND mntool -n 13)

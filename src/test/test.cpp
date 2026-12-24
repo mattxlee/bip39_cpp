@@ -1800,3 +1800,92 @@ TEST(Bits, FirstNBitsValidation)
     EXPECT_THROW(bip39::Bits::FirstNBits(-1, static_cast<uint16_t>(0)), std::runtime_error);
     EXPECT_THROW(bip39::Bits::FirstNBits(17, static_cast<uint16_t>(0)), std::runtime_error);
 }
+
+TEST(ToolBox, GenerateWordsAndDelimiters)
+{
+    std::vector<std::string> words { "alpha", "beta", "gamma" };
+    EXPECT_EQ(bip39::GenerateWords(words), "alpha beta gamma");
+    EXPECT_EQ(bip39::GenerateWords(words, "|"), "alpha|beta|gamma");
+    EXPECT_EQ(bip39::GenerateWords({}), "");
+    EXPECT_EQ(bip39::GetDelimiterByLang("english"), " ");
+    EXPECT_EQ(bip39::GetDelimiterByLang("japanese"), std::string(u8"\u3000"));
+    auto parsed = bip39::ParseWords("alpha|beta|gamma", "|");
+    EXPECT_EQ(parsed, words);
+    auto jp = bip39::ParseWords(std::string("あ") + std::string(u8"\u3000") + "い", bip39::GetDelimiterByLang("japanese"));
+    ASSERT_EQ(jp.size(), 2u);
+    EXPECT_EQ(jp[0], "あ");
+    EXPECT_EQ(jp[1], "い");
+    EXPECT_TRUE(bip39::ParseHex("").empty());
+}
+
+TEST(Bits, MakeMaskAndBoundaries)
+{
+    EXPECT_EQ(bip39::Bits::MakeMask(0), 0);
+    EXPECT_EQ(bip39::Bits::MakeMask(1), 0x80);
+    EXPECT_EQ(bip39::Bits::MakeMask(8), 0xff);
+    bip39::Bits bits;
+    bits.AddBits(0, 0xffff);
+    EXPECT_EQ(bits.GetNumBits(), 0);
+    EXPECT_EQ(bits.GetData().size(), 0u);
+    bits.AddBits(16, 0x1234);
+    EXPECT_EQ(bits.GetNumBits(), 16);
+    ASSERT_EQ(bits.GetData().size(), 2u);
+    EXPECT_EQ(bits.GetData()[0], 0x12);
+    EXPECT_EQ(bits.GetData()[1], 0x34);
+    EXPECT_EQ(bits.FrontBitsToUInt16(16), 0x1234);
+    EXPECT_EQ(bits.FrontBitsToUInt16(0), 0);
+    bits.ShiftToLeft(0);
+    EXPECT_EQ(bits.GetNumBits(), 16);
+    EXPECT_EQ(bits.FrontBitsToUInt16(16), 0x1234);
+}
+
+TEST(Mnemonic, HelperValidators)
+{
+    EXPECT_TRUE(bip39::Mnemonic::IsValidNumMnemonicSentences(12));
+    EXPECT_TRUE(bip39::Mnemonic::IsValidNumMnemonicSentences(15));
+    EXPECT_TRUE(bip39::Mnemonic::IsValidNumMnemonicSentences(18));
+    EXPECT_TRUE(bip39::Mnemonic::IsValidNumMnemonicSentences(21));
+    EXPECT_TRUE(bip39::Mnemonic::IsValidNumMnemonicSentences(24));
+    EXPECT_FALSE(bip39::Mnemonic::IsValidNumMnemonicSentences(0));
+    EXPECT_FALSE(bip39::Mnemonic::IsValidNumMnemonicSentences(9));
+    EXPECT_FALSE(bip39::Mnemonic::IsValidNumMnemonicSentences(13));
+    EXPECT_FALSE(bip39::Mnemonic::IsValidNumMnemonicSentences(27));
+    EXPECT_FALSE(bip39::Mnemonic::IsValidNumMnemonicSentences(-3));
+
+    EXPECT_EQ(bip39::Mnemonic::GetEntBitsByNumMnemonicSentences(12), 128);
+    EXPECT_EQ(bip39::Mnemonic::GetEntBitsByNumMnemonicSentences(15), 160);
+    EXPECT_EQ(bip39::Mnemonic::GetEntBitsByNumMnemonicSentences(18), 192);
+    EXPECT_EQ(bip39::Mnemonic::GetEntBitsByNumMnemonicSentences(21), 224);
+    EXPECT_EQ(bip39::Mnemonic::GetEntBitsByNumMnemonicSentences(24), 256);
+    EXPECT_THROW(bip39::Mnemonic::GetEntBitsByNumMnemonicSentences(13), std::runtime_error);
+
+    EXPECT_TRUE(bip39::Mnemonic::IsValidEntropySize(16));
+    EXPECT_TRUE(bip39::Mnemonic::IsValidEntropySize(20));
+    EXPECT_TRUE(bip39::Mnemonic::IsValidEntropySize(24));
+    EXPECT_TRUE(bip39::Mnemonic::IsValidEntropySize(28));
+    EXPECT_TRUE(bip39::Mnemonic::IsValidEntropySize(32));
+    EXPECT_FALSE(bip39::Mnemonic::IsValidEntropySize(0));
+    EXPECT_FALSE(bip39::Mnemonic::IsValidEntropySize(15));
+    EXPECT_FALSE(bip39::Mnemonic::IsValidEntropySize(17));
+    EXPECT_FALSE(bip39::Mnemonic::IsValidEntropySize(33));
+}
+
+TEST(Mnemonic, InvalidUtf8WordAndLanguageMismatch)
+{
+    auto words = bip39::Mnemonic(std::vector<uint8_t>(16, 0), "english").GetWordList();
+    auto bad_utf8 = words;
+    bad_utf8[0] = std::string("\xff", 1);
+    EXPECT_THROW(bip39::Mnemonic(bad_utf8, "english"), std::runtime_error);
+    EXPECT_THROW(bip39::Mnemonic(words, "japanese"), std::runtime_error);
+}
+
+TEST(SHA256, KnownVectorAndIdempotent)
+{
+    bip39::SHA256 sha;
+    sha.Update("abc", 3);
+    auto expected = bip39::ParseHex("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
+    EXPECT_EQ(sha.GetResult(), expected);
+    EXPECT_EQ(sha.GetResult(), expected);
+    bip39::SHA256 sha2;
+    EXPECT_THROW(sha2.Update("a", -1), std::runtime_error);
+}
