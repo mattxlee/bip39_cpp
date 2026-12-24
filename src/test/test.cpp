@@ -1779,3 +1779,24 @@ TEST(Bits, InvalidConstructorAndShift)
     bits.ShiftToLeft(16);
     EXPECT_EQ(bits.GetNumBits(), 0);
 }
+
+TEST(Bits, ConstructorTrimsAndMasksPadding)
+{
+    std::vector<uint8_t> data { 0xff, 0xaa };
+    bip39::Bits bits(data, 3);
+    EXPECT_EQ(bits.GetNumBits(), 3);
+    ASSERT_EQ(bits.GetData().size(), 1u);
+    EXPECT_EQ(bits.GetData()[0], 0xe0);
+    bits.AddBits(2, 0);
+    EXPECT_EQ(bits.FrontBitsToUInt16(5), 28);
+}
+
+TEST(Bits, FirstNBitsValidation)
+{
+    EXPECT_EQ(bip39::Bits::FirstNBits(0, static_cast<uint16_t>(0xffff)), 0);
+    EXPECT_EQ(bip39::Bits::FirstNBits(8, static_cast<uint16_t>(0xabcd)), 0xab);
+    EXPECT_EQ(bip39::Bits::FirstNBits(16, static_cast<uint16_t>(0x1234)), 0x1234);
+    EXPECT_EQ(bip39::Bits::FirstNBits(4, static_cast<uint8_t>(0xab)), 0x0a);
+    EXPECT_THROW(bip39::Bits::FirstNBits(-1, static_cast<uint16_t>(0)), std::runtime_error);
+    EXPECT_THROW(bip39::Bits::FirstNBits(17, static_cast<uint16_t>(0)), std::runtime_error);
+}

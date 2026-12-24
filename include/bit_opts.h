@@ -3,6 +3,8 @@
 
 #include <cstdint>
 #include <cstring>
+#include <stdexcept>
+#include <type_traits>
 
 #include <vector>
 #include <bitset>
@@ -29,11 +31,21 @@ public:
     template <typename T>
     static T FirstNBits(int num_bits, T val)
     {
-        T mask;
-        memset(&mask, 0xff, sizeof(mask));
-        int num_padding_bits = (sizeof(T) * 8 - num_bits);
+        if (num_bits < 0 || num_bits > static_cast<int>(sizeof(T) * 8)) {
+            throw std::runtime_error("number of bits out of range");
+        }
+        if (num_bits == 0) {
+            return 0;
+        }
+        using U = std::make_unsigned_t<T>;
+        int const total_bits = static_cast<int>(sizeof(T) * 8);
+        if (num_bits == total_bits) {
+            return val;
+        }
+        int num_padding_bits = total_bits - num_bits;
+        U mask = static_cast<U>(~U(0));
         mask <<= num_padding_bits;
-        return (val & mask) >> num_padding_bits;
+        return static_cast<T>((static_cast<U>(val) & mask) >> num_padding_bits);
     }
 
     uint16_t FrontBitsToUInt16(int num_front_bits) const;

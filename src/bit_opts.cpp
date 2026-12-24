@@ -10,11 +10,17 @@ Bits::Bits()
 }
 
 Bits::Bits(std::vector<uint8_t> const& from, uint32_t num_bits)
-    : container_(std::cbegin(from), std::cend(from))
-    , num_bits_(static_cast<int>(num_bits))
+    : num_bits_(0)
 {
     if (num_bits > from.size() * NumElementBits) {
         throw std::runtime_error("number of bits exceeds the data size");
+    }
+    num_bits_ = static_cast<int>(num_bits);
+    std::size_t num_bytes = (static_cast<std::size_t>(num_bits) + NumElementBits - 1) / NumElementBits;
+    container_.assign(std::cbegin(from), std::cbegin(from) + num_bytes);
+    int extra_bits = num_bits_ % NumElementBits;
+    if (extra_bits != 0) {
+        container_.back() &= MakeMask(static_cast<uint8_t>(extra_bits));
     }
 }
 
@@ -100,7 +106,7 @@ void Bits::AddBits(int num_bits, uint16_t val)
     }
     int num_remaining_bits = num_bits;
     val <<= 16 - num_remaining_bits;
-    int num_extra_bits = 8 * container_.size() - num_bits_;
+    int num_extra_bits = (num_bits_ % NumElementBits == 0) ? 0 : (NumElementBits - num_bits_ % NumElementBits);
     if (num_extra_bits > 0) {
         uint16_t extra_bits = FirstNBits(num_extra_bits, val);
         container_[container_.size() - 1] += extra_bits;
