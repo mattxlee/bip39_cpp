@@ -1,6 +1,6 @@
 # BIP39 C++ 구현
 
-[English](README.md) | [日本語](README.ja.md) | 한국어
+[English](README.md) | [日本語](README.ja.md) | 한국어 | [中文](README.zh.md)
 
 C++로 작성된 BIP39 구현입니다.
 

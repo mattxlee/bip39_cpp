@@ -1,6 +1,6 @@
 # BIP39 C++ implementation
 
-English | [日本語](README.ja.md) | [한국어](README.ko.md)
+English | [日本語](README.ja.md) | [한국어](README.ko.md) | [中文](README.zh.md)
 
 Another BIP39 implementation written in C++.
 

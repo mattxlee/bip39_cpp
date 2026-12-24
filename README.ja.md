@@ -1,6 +1,6 @@
 # BIP39 C++ 実装
 
-[English](README.md) | 日本語 | [한국어](README.ko.md)
+[English](README.md) | 日本語 | [한국어](README.ko.md) | [中文](README.zh.md)
 
 C++ で書かれた BIP39 の実装です。
 
