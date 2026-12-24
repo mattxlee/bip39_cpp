@@ -59,6 +59,18 @@ if (BUILD_MNTOOL)
     set(MNEMONICTOOL_SRC ./src/mnemonic-toolbox/main.cpp)
     add_executable(mntool ${MNEMONICTOOL_SRC})
     target_link_libraries(mntool PRIVATE bip39_cpp cxxopts::cxxopts)
+
+    if (BUILD_TEST)
+        add_test(NAME MnToolGenerate COMMAND mntool -n 12 -l english)
+        add_test(NAME MnToolGenerateJapanese COMMAND mntool -n 24 -l japanese)
+        add_test(NAME MnToolInvalidSentenceCount COMMAND mntool -n 13)
+        add_test(NAME MnToolInvalidLanguage COMMAND mntool -l unknown)
+        add_test(NAME MnToolUnknownOption COMMAND mntool --unknown-option)
+        set_tests_properties(
+            MnToolInvalidSentenceCount MnToolInvalidLanguage MnToolUnknownOption
+            PROPERTIES WILL_FAIL TRUE
+        )
+    endif()
 endif()
 
 # Install / export so downstream projects can simply do:

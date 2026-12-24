@@ -10,6 +10,7 @@
 
 #include "bit_opts.h"
 #include "byteswap.h"
+#include "langs.h"
 #include "mnemonic.h"
 #include "random.h"
 #include "sha256.h"
@@ -1694,4 +1695,51 @@ TEST(SHA256, RejectsUpdateAfterResult)
     auto const& res = sha.GetResult();
     EXPECT_EQ(res.size(), 32u);
     EXPECT_THROW(sha.Update(data, 3), std::runtime_error);
+}
+
+TEST(Langs, Utils)
+{
+    EXPECT_TRUE(bip39::utils::LangExists("english"));
+    EXPECT_FALSE(bip39::utils::LangExists("unknown"));
+    EXPECT_EQ(bip39::utils::GetLangList().size(), 10u);
+    EXPECT_EQ(bip39::utils::GetLangIndex("english", "abandon"), 0);
+    EXPECT_EQ(bip39::utils::GetLangIndex("english", "notaword"), -1);
+    EXPECT_THROW(bip39::utils::GetLangIndex("unknown", "abandon"), std::runtime_error);
+    EXPECT_EQ(bip39::utils::GetLangWord("english", 0), "abandon");
+    EXPECT_THROW(bip39::utils::GetLangWord("english", 2048), std::runtime_error);
+    EXPECT_THROW(bip39::utils::GetLangWord("english", -1), std::runtime_error);
+    EXPECT_THROW(bip39::utils::GetLangWord("unknown", 0), std::runtime_error);
+    EXPECT_FALSE(bip39::utils::LangExists("unknown"));
+}
+
+TEST(Mnemonic, ValidEntropySizes)
+{
+    std::map<std::size_t, std::size_t> expected_words {
+        { 16, 12 }, { 20, 15 }, { 24, 18 }, { 28, 21 }, { 32, 24 }
+    };
+    for (auto const& item : expected_words) {
+        bip39::Mnemonic mnemonic(std::vector<uint8_t>(item.first, 0));
+        auto words = mnemonic.GetWordList();
+        EXPECT_EQ(words.size(), item.second);
+        EXPECT_EQ(mnemonic.CreateSeed("pass").size(), 64u);
+        bip39::Mnemonic from_words(words, "english");
+        EXPECT_EQ(from_words.GetEntropyData(), mnemonic.GetEntropyData());
+    }
+}
+
+TEST(Mnemonic, InvalidWordCount)
+{
+    auto words = bip39::Mnemonic(std::vector<uint8_t>(16, 0)).GetWordList("english");
+    auto words13 = words;
+    words13.push_back(words[0]);
+    EXPECT_THROW(bip39::Mnemonic(words13, "english"), std::runtime_error);
+    std::vector<std::string> words9(words.begin(), words.begin() + 9);
+    EXPECT_THROW(bip39::Mnemonic(words9, "english"), std::runtime_error);
+}
+
+TEST(Mnemonic, InvalidLanguageInOperations)
+{
+    bip39::Mnemonic mnemonic(std::vector<uint8_t>(16, 0));
+    EXPECT_THROW(mnemonic.GetWordList("unknown"), std::runtime_error);
+    EXPECT_THROW(mnemonic.CreateSeed("pass", "unknown"), std::runtime_error);
 }
