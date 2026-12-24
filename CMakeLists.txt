@@ -50,7 +50,7 @@ if (BUILD_TEST)
     target_link_libraries(bip39_test PRIVATE bip39_cpp GTest::gtest GTest::gtest_main)
 
     enable_testing()
-    add_test(NAME BIP39Test COMMAND ${CMAKE_CURRENT_BINARY_DIR}/bip39_test)
+    add_test(NAME BIP39Test COMMAND bip39_test)
 endif()
 
 # bip39 tool-box
